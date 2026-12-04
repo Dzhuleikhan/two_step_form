@@ -44,6 +44,11 @@ export default defineConfig({
         changeOrigin: true,
         secure: false,
       },
+      "/api/phone/otp-countries": {
+        target: DEV_PROXY_TARGET,
+        changeOrigin: true,
+        secure: false,
+      },
       "/api/email/check-available": {
         target: DEV_PROXY_TARGET,
         changeOrigin: true,

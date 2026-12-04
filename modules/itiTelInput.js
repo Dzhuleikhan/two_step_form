@@ -2,6 +2,7 @@ import intlTelInput from "intl-tel-input";
 import { Metadata } from "libphonenumber-js/core";
 import minMetadata from "libphonenumber-js/metadata.min.json";
 import { isValidPhoneNumber } from "libphonenumber-js";
+import { otpCountriesReady } from "./phoneOtpCountries";
 import { geoData } from "./geoLocation";
 import { translations } from "/public/translations";
 
@@ -92,9 +93,13 @@ const buildI18n = () => {
   };
 };
 
-// опции для нового инстанса: база плюс актуальные переводы
+// Страны с SMS-провайдером ГБ (phoneOtpCountries); null — без ограничения.
+let onlyCountries = null;
+
+// опции для нового инстанса: база, SMS-страны и актуальные переводы
 const withI18n = (extra = {}) => ({
   ...baseOptions,
+  ...(onlyCountries && { onlyCountries }),
   ...extra,
   i18n: buildI18n(),
 });
@@ -203,6 +208,91 @@ window.addEventListener("geoReady", (e) => {
   twoStepiti = intlTelInput(twoStepPhoneInput, withI18n({ initialCountry: countryCode }));
   fixItiLTR();
   currentFormat = null;
+});
+
+// | ПОКАЗ ТЕЛЕФОНА (phoneOtpCountries)
+// Блок телефона скрыт в разметке, пока не пришёл список SMS-стран ГБ.
+// Гео в списке — показываем с выпадашкой только из стран списка. Гео не в
+// списке — оставляем скрытым: номер всё равно не сохранится, регистрация идёт
+// по почте. Списка нет (ошибка, таймаут 2 с) — показываем как раньше.
+// Решение принимается один раз. В режиме «только телефон» показываем всегда.
+// Страховка: решения нет за 2,5 с или оно упало — показываем как раньше,
+// иначе пустой скрытый телефон навсегда держал бы Continue выключенной.
+const DECIDE_TIMEOUT_MS = 2500;
+let phoneState = "pending";
+
+const setPhoneState = (state) => {
+  if (phoneState === state) return;
+  phoneState = state;
+  if (state === "shown") {
+    const phoneGroup = twoStepPhoneInput.closest(".two-step-group-phone");
+    if (phoneGroup) phoneGroup.style.display = "";
+  }
+  window.dispatchEvent(
+    new CustomEvent("phoneInput:decided", { detail: { state } }),
+  );
+};
+
+const decidePhone = (state) => {
+  if (phoneState === "pending") setPhoneState(state);
+};
+
+export const isPhoneInputHidden = () => phoneState === "hidden";
+
+// Режим «только телефон»: показываем, даже если решение «скрыть» уже принято.
+export const keepPhoneInputVisible = () => setPhoneState("shown");
+
+// destroy у iti не идемпотентен: повторный вызов удаляет родителя инпута,
+// то есть всю группу телефона. Поэтому помним, стоит ли инстанс.
+let itiAlive = true;
+
+const recreateIti = (geoCountry) => {
+  twoStepiti.destroy();
+  itiAlive = false;
+  twoStepiti = intlTelInput(
+    twoStepPhoneInput,
+    withI18n({ initialCountry: geoCountry }),
+  );
+  itiAlive = true;
+  fixItiLTR();
+  currentFormat = null;
+};
+
+// Конструктор iti мог упасть, уже обернув инпут, — снимаем обёртку.
+const unwrapIti = () => {
+  const wrapper = twoStepPhoneInput.parentElement;
+  if (!wrapper?.classList.contains("iti")) return;
+  wrapper.parentNode.insertBefore(twoStepPhoneInput, wrapper);
+  wrapper.remove();
+};
+
+setTimeout(() => decidePhone("shown"), DECIDE_TIMEOUT_MS);
+
+otpCountriesReady.then((otpCountries) => {
+  if (phoneState !== "pending") return;
+  const geoCountry = (geoData?.countryCode || "PL").toLowerCase();
+  if (!otpCountries) return decidePhone("shown");
+  if (!otpCountries.has(geoCountry)) return decidePhone("hidden");
+
+  try {
+    onlyCountries = [...otpCountries];
+    recreateIti(geoCountry);
+  } catch {
+    onlyCountries = null;
+    try {
+      if (itiAlive) twoStepiti.destroy();
+      else unwrapIti();
+      itiAlive = false;
+      twoStepiti = intlTelInput(
+        twoStepPhoneInput,
+        withI18n({ initialCountry: geoCountry }),
+      );
+      itiAlive = true;
+      fixItiLTR();
+    } catch {}
+    currentFormat = null;
+  }
+  decidePhone("shown");
 });
 
 twoStepPhoneInput.addEventListener("focus", updatePhoneFormat);
