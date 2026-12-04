@@ -88,6 +88,33 @@
         }
       })();
     </script>
+    <!-- Страховка к решению по телефону: блок скрыт в разметке, показывает его itiTelInput.js.
+         Если модуль не принял решение за 3,5 с после DOMContentLoaded (упал, не загрузился) —
+         показываем блок как раньше. Отсчёт от DOMContentLoaded, а не от <head>: к нему бандл
+         уже скачан и запущен, дальше модуль ждёт только гео (до 2,5 с) и список (до 2 с).
+         Решение «скрыть» не перебиваем: модуль ставит __phoneDecided при любом решении -->
+    <script>
+      (function () {
+        function arm() {
+          setTimeout(function () {
+            try {
+              if (window.__phoneDecided) return;
+              var phoneGroup = document.querySelector(".two-step-group-phone");
+              if (!phoneGroup) return;
+              window.__phoneFailsafeShown = true;
+              phoneGroup.style.display = "";
+            } catch (e) {}
+          }, 3500);
+        }
+        try {
+          if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", arm);
+          } else {
+            arm();
+          }
+        } catch (e) {}
+      })();
+    </script>
     <script>
       // Hotjar запускаем после load страницы (+1,5 с): его ~250 КБ скриптов
       // давали больше половины блокировки основного потока на первом экране.

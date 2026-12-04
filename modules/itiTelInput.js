@@ -204,10 +204,7 @@ const formatPhoneValue = () => {
 
 window.addEventListener("geoReady", (e) => {
   const countryCode = e.detail?.countryCode?.toLowerCase() || "pl";
-  twoStepiti.destroy();
-  twoStepiti = intlTelInput(twoStepPhoneInput, withI18n({ initialCountry: countryCode }));
-  fixItiLTR();
-  currentFormat = null;
+  safeRecreateIti(countryCode);
 });
 
 // | ПОКАЗ ТЕЛЕФОНА (phoneOtpCountries)
@@ -218,12 +215,15 @@ window.addEventListener("geoReady", (e) => {
 // Решение принимается один раз. В режиме «только телефон» показываем всегда.
 // Страховка: решения нет за 2,5 с или оно упало — показываем как раньше,
 // иначе пустой скрытый телефон навсегда держал бы Continue выключенной.
+// Вторая страховка — инлайн-скрипт в <head>: если этот модуль не дошёл до
+// решения за 3 с, он сам показывает блок и ставит __phoneFailsafeShown.
 const DECIDE_TIMEOUT_MS = 2500;
 let phoneState = "pending";
 
 const setPhoneState = (state) => {
   if (phoneState === state) return;
   phoneState = state;
+  window.__phoneDecided = true;
   if (state === "shown") {
     const phoneGroup = twoStepPhoneInput.closest(".two-step-group-phone");
     if (phoneGroup) phoneGroup.style.display = "";
@@ -246,18 +246,6 @@ export const keepPhoneInputVisible = () => setPhoneState("shown");
 // то есть всю группу телефона. Поэтому помним, стоит ли инстанс.
 let itiAlive = true;
 
-const recreateIti = (geoCountry) => {
-  twoStepiti.destroy();
-  itiAlive = false;
-  twoStepiti = intlTelInput(
-    twoStepPhoneInput,
-    withI18n({ initialCountry: geoCountry }),
-  );
-  itiAlive = true;
-  fixItiLTR();
-  currentFormat = null;
-};
-
 // Конструктор iti мог упасть, уже обернув инпут, — снимаем обёртку.
 const unwrapIti = () => {
   const wrapper = twoStepPhoneInput.parentElement;
@@ -266,12 +254,35 @@ const unwrapIti = () => {
   wrapper.remove();
 };
 
+const recreateIti = (initialCountry) => {
+  if (itiAlive) twoStepiti.destroy();
+  else unwrapIti();
+  itiAlive = false;
+  twoStepiti = intlTelInput(
+    twoStepPhoneInput,
+    withI18n({ initialCountry }),
+  );
+  itiAlive = true;
+  fixItiLTR();
+  currentFormat = null;
+};
+
+// Пересоздание, которое не бросает: упавший iti не должен ломать смену языка.
+function safeRecreateIti(initialCountry) {
+  try {
+    recreateIti(initialCountry);
+  } catch {
+    currentFormat = null;
+  }
+}
+
 setTimeout(() => decidePhone("shown"), DECIDE_TIMEOUT_MS);
 
 otpCountriesReady.then((otpCountries) => {
   if (phoneState !== "pending") return;
   const geoCountry = (geoData?.countryCode || "PL").toLowerCase();
-  if (!otpCountries) return decidePhone("shown");
+  // Страховка в <head> уже показала поле — оставляем как раньше, без ограничения.
+  if (!otpCountries || window.__phoneFailsafeShown) return decidePhone("shown");
   if (!otpCountries.has(geoCountry)) return decidePhone("hidden");
 
   try {
@@ -279,18 +290,7 @@ otpCountriesReady.then((otpCountries) => {
     recreateIti(geoCountry);
   } catch {
     onlyCountries = null;
-    try {
-      if (itiAlive) twoStepiti.destroy();
-      else unwrapIti();
-      itiAlive = false;
-      twoStepiti = intlTelInput(
-        twoStepPhoneInput,
-        withI18n({ initialCountry: geoCountry }),
-      );
-      itiAlive = true;
-      fixItiLTR();
-    } catch {}
-    currentFormat = null;
+    safeRecreateIti(geoCountry);
   }
   decidePhone("shown");
 });
@@ -304,12 +304,9 @@ twoStepPhoneInput.addEventListener("countrychange", () => {
 });
 
 export function updateTelInputLanguage() {
-  const currentCountry = twoStepiti.getSelectedCountryData().iso2;
-  twoStepiti.destroy();
-
-  const options = withI18n({ initialCountry: currentCountry || "auto" });
-
-  twoStepiti = intlTelInput(twoStepPhoneInput, options);
-  fixItiLTR();
-  currentFormat = null;
+  let currentCountry;
+  try {
+    currentCountry = twoStepiti.getSelectedCountryData().iso2;
+  } catch {}
+  safeRecreateIti(currentCountry || "auto");
 }
