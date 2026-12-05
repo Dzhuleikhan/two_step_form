@@ -7,6 +7,92 @@
     <title data-translate="pageTabTitle">
       Sign Up for a Goldbet Casino Account
     </title>
+    <!-- Страны с SMS-провайдером ГБ: запрос стартует сразу, phoneOtpCountries.js забирает этот промис.
+         Кэш 60 с в localStorage, таймаут 2 с; промис не реджектится: массив iso2 или null -->
+    <script>
+      window.__otpCountriesPromise = (function () {
+        var KEY = "otpCountries:v1";
+        var TTL_MS = 60000;
+        var TIMEOUT_MS = 2000;
+
+        function validList(list) {
+          if (Object.prototype.toString.call(list) !== "[object Array]") return null;
+          if (!list.length) return null;
+          for (var i = 0; i < list.length; i++) {
+            if (typeof list[i] !== "string" || !/^[A-Za-z]{2}$/.test(list[i])) return null;
+          }
+          return list;
+        }
+
+        try {
+          var cached = JSON.parse(localStorage.getItem(KEY));
+          var age = cached ? Date.now() - cached.ts : -1;
+          var cachedList = cached && validList(cached.countries);
+          if (cachedList && age >= 0 && age < TTL_MS) return Promise.resolve(cachedList);
+        } catch (e) {}
+
+        try {
+          var controller = new AbortController();
+          var timer = setTimeout(function () {
+            controller.abort();
+          }, TIMEOUT_MS);
+          return fetch("/api/phone/otp-countries", {
+            credentials: "omit",
+            headers: { Accept: "application/json" },
+            signal: controller.signal,
+          })
+            .then(function (response) {
+              if (response.status !== 200) return null;
+              return response.json().then(function (data) {
+                var list = validList(data && data.countries);
+                if (list) {
+                  try {
+                    localStorage.setItem(KEY, JSON.stringify({ ts: Date.now(), countries: list }));
+                  } catch (e) {}
+                }
+                return list;
+              });
+            })
+            .catch(function () {
+              return null;
+            })
+            .then(function (list) {
+              clearTimeout(timer);
+              return list;
+            });
+        } catch (e) {
+          return Promise.resolve(null);
+        }
+      })();
+    </script>
+    <!-- Страховка к решению по телефону: блок скрыт в разметке, показывает его itiTelInput.js.
+         Если модуль не принял решение за 3,5 с после DOMContentLoaded (упал, не загрузился) —
+         показываем блок как раньше. Отсчёт от DOMContentLoaded, а не от <head>: к нему бандл
+         уже скачан и запущен, дальше модуль ждёт только гео (top-level await в geoLocation.js,
+         до 2,5 с) и список (до 2 с). Блок телефона — на шаге 4 формы.
+         Решение «скрыть» не перебиваем: модуль ставит __phoneDecided при любом решении -->
+    <script>
+      (function () {
+        function arm() {
+          setTimeout(function () {
+            try {
+              if (window.__phoneDecided) return;
+              var phoneGroup = document.querySelector(".two-step-group-phone");
+              if (!phoneGroup) return;
+              window.__phoneFailsafeShown = true;
+              phoneGroup.style.display = "";
+            } catch (e) {}
+          }, 3500);
+        }
+        try {
+          if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", arm);
+          } else {
+            arm();
+          }
+        } catch (e) {}
+      })();
+    </script>
     <link
       rel="stylesheet"
       href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css"
@@ -2325,8 +2411,10 @@
                   </div>
                 </div>
                 <!-- Phone -->
+                <!-- скрыт до решения по SMS-странам ГБ, показывает itiTelInput.js -->
                 <div
                   dir="ltr"
+                  style="display: none"
                   class="two-step-group two-step-group-phone relative grid h-[52px] flex-col gap-[5px] rounded-2xl bg-white px-4 py-1"
                 >
                   <span
