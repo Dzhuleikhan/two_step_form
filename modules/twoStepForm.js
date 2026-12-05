@@ -18,7 +18,13 @@ import { geoData, geoReady, settingZipCodePlaceholder } from "./geoLocation";
 import { twoStepiti } from "./itiTelInput";
 import { newDomain } from "./fetchingDomain";
 import { getUrlParameter } from "./params";
-import { gameSession, registerPlayer, getFreespinsCount } from "./gameFetch";
+import {
+  gameSession,
+  registerPlayer,
+  getRegisterRequest,
+  getFreespinsCount,
+} from "./gameFetch";
+import { isRegTest, showRegTestRequest } from "./regTest";
 import { translate } from "./i18n";
 import gsap from "gsap";
 import { enableKeyboardSelect } from "./keyboardSelect";
@@ -2100,6 +2106,11 @@ twoStepFormMain.addEventListener("submit", (e) => {
     btnLoader.classList.add("hidden");
     twoStepSubmitBtn.disabled = false;
   };
+
+  if (isRegTest) {
+    showRegTestRequest(getRegisterRequest(body));
+    return;
+  }
 
   registerPlayer(body)
     .then((data) => {

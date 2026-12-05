@@ -279,16 +279,23 @@ export const applySnapshotToHeader = (snapshot) => {
 // | POST /register
 // Тело — те же поля, что раньше уходили query-строкой в редиректе, плюс clickId
 // сессии. В ответе { token, redirectUrl, alreadyConverted }.
+// Адрес и тело собирает getRegisterRequest — его же показывает ?regTest=yes.
+export const getRegisterRequest = (payload) => ({
+  url: `${API_BASE}/register`,
+  body: {
+    cid: getClickId(),
+    userAgent: navigator.userAgent,
+    ...payload,
+  },
+});
+
 export const registerPlayer = async (payload) => {
-  const response = await fetch(`${API_BASE}/register`, {
+  const { url, body } = getRegisterRequest(payload);
+  const response = await fetch(url, {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      cid: getClickId(),
-      userAgent: navigator.userAgent,
-      ...payload,
-    }),
+    body: JSON.stringify(body),
   });
 
   const data = await response.json().catch(() => null);
