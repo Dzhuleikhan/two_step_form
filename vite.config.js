@@ -17,6 +17,7 @@ const proxy = {
   "/phone-guard.js": proxyTo(),
   "/geo-api": proxyTo(),
   "/api/phone/verify": proxyTo(),
+  "/api/phone/otp-countries": proxyTo(),
   "/api/email/verify": proxyTo(),
   "/api/phone/check-available": proxyTo(),
   "/api/email/check-available": proxyTo(),
