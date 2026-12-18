@@ -306,7 +306,7 @@ export const settingInitialBonusValue = (currency) => {
     });
   } else {
     document.querySelectorAll(".two-step-welcome-amount").forEach((el) => {
-      el.innerHTML = "4500";
+      el.innerHTML = "920";
     });
     document.querySelectorAll(".two-step-welcome-symbol").forEach((el) => {
       el.innerHTML = "€";
