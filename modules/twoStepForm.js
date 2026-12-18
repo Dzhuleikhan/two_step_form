@@ -197,7 +197,10 @@ export const settingInitialBonusValue = (currency) => {
 
   if (currencyEntry) {
     document.querySelectorAll(".two-step-welcome-amount").forEach((el) => {
-      el.innerHTML = currencyEntry.amount;
+      // В заголовке — общий велком, в карточках — бонус на первый депозит
+      el.innerHTML = el.closest('[data-translate="chickenRoadMainTitle"]')
+        ? currencyEntry.amount
+        : (currencyEntry.firstDepositAmount ?? currencyEntry.amount);
       el.classList.remove("blurred");
     });
     document.querySelectorAll(".two-step-welcome-symbol").forEach((el) => {
@@ -216,7 +219,9 @@ export const settingInitialBonusValue = (currency) => {
     });
   } else {
     document.querySelectorAll(".two-step-welcome-amount").forEach((el) => {
-      el.innerHTML = "4500";
+      el.innerHTML = el.closest('[data-translate="chickenRoadMainTitle"]')
+        ? "4500"
+        : "920";
     });
     document.querySelectorAll(".two-step-welcome-symbol").forEach((el) => {
       el.innerHTML = "€";
