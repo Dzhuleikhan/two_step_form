@@ -52,17 +52,34 @@ const BROWSER_LANG_ALIASES = {
   ak: "tw", // акан: словарь лежит под tw (чви)
 };
 
-// Ленд открывается на языке браузера; не поддерживаем его — показываем en.
+// Проверяем и словарь: в SupportedLanguages есть bn/id без переводов.
+const resolveLanguage = (code) => {
+  const lang = BROWSER_LANG_ALIASES[code] ?? code;
+
+  return SupportedLanguages.includes(lang) && translations[lang] ? lang : null;
+};
+
+// Любая ошибка чтения ?lang= не должна ронять ленд — тогда берём язык браузера
+const getUrlLanguage = () => {
+  try {
+    const urlLang =
+      new URLSearchParams(window.location.search).get("lang") ?? "";
+    return resolveLanguage(urlLang.trim().toLowerCase().split(/[-_]/)[0]);
+  } catch {
+    return null;
+  }
+};
+
+// Язык ленда: ?lang= из URL, затем язык браузера; не поддерживаем их — en.
 // Гео на выбор языка не влияет.
 // Считаем здесь, а не в language.js: значение уходит в /register как lang,
 // а twoStepForm читает localStorage раньше, чем language.js успевает отработать.
-// Проверяем и словарь: в SupportedLanguages есть bn/id без переводов.
 export const getInitialLanguage = () => {
-  // navigator.language даёт локали вида pt-BR / az-Latn-AZ — берём первый сегмент
-  const browserLang = navigator.language.split("-")[0];
-  const lang = BROWSER_LANG_ALIASES[browserLang] ?? browserLang;
+  const urlLang = getUrlLanguage();
+  if (urlLang) return urlLang;
 
-  return SupportedLanguages.includes(lang) && translations[lang] ? lang : "en";
+  // navigator.language даёт локали вида pt-BR / az-Latn-AZ — берём первый сегмент
+  return resolveLanguage(navigator.language.split("-")[0]) ?? "en";
 };
 
 localStorage.setItem("preferredLanguage", getInitialLanguage());
