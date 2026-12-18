@@ -535,7 +535,7 @@ export const countryCurrencyData = [
     countryCurrencySymbol: "kr",
     countryCurrencyFullName: "Icelandic krona",
     countryCurrencyIcon: "https://3344112-img.b-cdn.net/currency_icons/ISK.svg",
-    amount: "3.750.000",
+    amount: "1.500.000",
     spins: "200 FS",
     highrollerAmount: "25.000",
   },
