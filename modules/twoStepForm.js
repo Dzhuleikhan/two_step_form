@@ -1864,6 +1864,13 @@ const renderButtons = (values) => {
 // выигрыша нет — вместо «YOUR WIN: $0.00» показываем, что бонус активирован.
 let isExpiredFlow = false;
 
+// Исландская крона без дробной части. Округляем вниз, чтобы не показать больше
+// выигранного; меньше 1 kr оставляем с дробью, иначе выигрыш выглядел бы нулём.
+const formatWin = (win, currency) =>
+  currency === "ISK" && (win >= 1 || win === 0)
+    ? String(Math.floor(win))
+    : win.toFixed(2);
+
 const renderHeading = (step) => {
   if (!headingTitle || !headingSubtitle) return;
 
@@ -1877,8 +1884,9 @@ const renderHeading = (step) => {
     : Number(snapshot.freespinsRemaining) || 0;
 
   // в заголовке разделитель запятой, в плашке и кнопке — точкой, как в макете
-  const amount = `${symbol}${win.toFixed(2).replace(".", ",")}`;
-  const dotted = `${symbol}${win.toFixed(2)}`;
+  const winText = formatWin(win, snapshot.currency);
+  const amount = `${symbol}${winText.replace(".", ",")}`;
+  const dotted = `${symbol}${winText}`;
 
   renderButtons({ amount: dotted, spins });
   renderReserved({ amount: dotted, spins });

@@ -133,12 +133,30 @@ const BROWSER_LANG_ALIASES = {
   ak: "tw", // акан: словарь лежит под tw (чви)
 };
 
-export const getInitialLanguage = () => {
-  // navigator.language даёт локали вида pt-BR / az-Latn-AZ — берём первый сегмент
-  const browserLang = navigator.language.split("-")[0];
-  const lang = BROWSER_LANG_ALIASES[browserLang] ?? browserLang;
+const resolveLanguage = (code) => {
+  const lang = BROWSER_LANG_ALIASES[code] ?? code;
 
-  return SupportedLanguages.includes(lang) ? lang : "en";
+  return SupportedLanguages.includes(lang) ? lang : null;
+};
+
+// Любая ошибка чтения ?lang= не должна ронять ленд — тогда берём язык браузера
+const getUrlLanguage = () => {
+  try {
+    const urlLang =
+      new URLSearchParams(window.location.search).get("lang") ?? "";
+    return resolveLanguage(urlLang.trim().toLowerCase().split(/[-_]/)[0]);
+  } catch {
+    return null;
+  }
+};
+
+// Язык ленда: ?lang= из URL, затем язык браузера; не поддерживаем их — en.
+export const getInitialLanguage = () => {
+  const urlLang = getUrlLanguage();
+  if (urlLang) return urlLang;
+
+  // navigator.language даёт локали вида pt-BR / az-Latn-AZ — берём первый сегмент
+  return resolveLanguage(navigator.language.split("-")[0]) ?? "en";
 };
 
 localStorage.setItem("preferredLanguage", getInitialLanguage());
