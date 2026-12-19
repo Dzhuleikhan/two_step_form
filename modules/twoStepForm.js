@@ -220,7 +220,7 @@ export const settingInitialBonusValue = (currency) => {
   } else {
     document.querySelectorAll(".two-step-welcome-amount").forEach((el) => {
       el.innerHTML = el.closest('[data-translate="chickenRoadMainTitle"]')
-        ? "4500"
+        ? "11,500"
         : "920";
     });
     document.querySelectorAll(".two-step-welcome-symbol").forEach((el) => {
