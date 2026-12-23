@@ -1883,13 +1883,10 @@ const renderHeading = (step) => {
     ? getFreespinsCount()
     : Number(snapshot.freespinsRemaining) || 0;
 
-  // в заголовке разделитель запятой, в плашке и кнопке — точкой, как в макете
-  const winText = formatWin(win, snapshot.currency);
-  const amount = `${symbol}${winText.replace(".", ",")}`;
-  const dotted = `${symbol}${winText}`;
+  const amount = `${symbol}${formatWin(win, snapshot.currency)}`;
 
-  renderButtons({ amount: dotted, spins });
-  renderReserved({ amount: dotted, spins });
+  renderButtons({ amount, spins });
+  renderReserved({ amount, spins });
 
   // экран 1 — выигрыш, экран 2 — подтверждение, последний — фриспины
   const isFirstStep = step === FIRST_STEP;
@@ -1927,7 +1924,7 @@ const renderHeading = (step) => {
     headingSpins.classList.toggle("hidden", !showSpinsLine);
   }
 
-  headingSubtitle.innerHTML = fill(t(subtitleKey), { amount: dotted, spins });
+  headingSubtitle.innerHTML = fill(t(subtitleKey), { amount, spins });
 };
 
 // | CHANGING STEPS
